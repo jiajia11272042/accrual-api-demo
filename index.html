@@ -120,14 +120,15 @@ const RATE={USD:1,EUR:0.92,INR:84.1};
 let role='all';
 const SEATS=[['nextsmart_rtb_ssp','Nextsmart',1],['nextsmart_rtb_wps','Nextsmart',1],['nextsmart_rtb','Nextsmart',1],['yidian','Yidian',1],['yidian_rtb','Yidian',1],['minigo','Minigo',1],['bigo_ads','BIGO',1],['adtiming','AdTiming',0],['appier_rtb','Appier',1],['topon_rtb','topon',1],['vungle_rtb','vungle_rtb',1],['magnite_rtb','magnite_rtb',1],['Iflytec_rtb_ssp','Iflytec',1],['smadex_rtb','smadex_rtb',1]];
 let sel=new Set(),msOpen=null;
-function msPop(c){return `<div class="pop"><input placeholder="搜索 seat / 公司名称" style="margin-bottom:6px"><div style="max-height:200px;overflow:auto">${SEATS.slice(0,8).map(x=>`<label><input type="checkbox" data-seat="${x[0]}" ${c.dsp.includes(x[0])?'checked':''}>${x[0]} - ${x[1]}${x[2]?'':' <span class="muted">（已关闭）</span>'}</label>`).join('')}</div><div class="muted" style="font-size:12px;padding:4px">选项来自丘比特 DSP 列表（含已关闭），至少选 1 个；勾选即保存，从下一次取数生效</div></div>`}
+function msPop(c){return `<div class="pop"><input placeholder="搜索 seat / 公司名称" style="margin-bottom:6px"><div style="max-height:200px;overflow:auto">${SEATS.slice(0,8).map(x=>`<label><input type="checkbox" data-seat="${x[0]}" ${c.dsp.includes(x[0])?'checked':''}>${x[0]} - ${x[1]}${x[2]?'':' <span class="muted">（已关闭）</span>'}</label>`).join('')}</div><div class="muted" style="font-size:12px;padding:4px">选项来自丘比特 DSP 列表（含已关闭），至少选 1 个；下拉收起后统一提交，不允许为空；从下一次取数生效</div></div>`}
 
 const contractsApi=[
   {code:'S003375',dsp:['nextsmart_rtb_ssp','nextsmart_rtb_wps','nextsmart_rtb'],ri:'revenue_valid',sales:'Tridev Deka',cur:'USD',by:ME,flag:'系统计提',t:'2026-12-01 10:02',ub:'system'},
   {code:'S001283',dsp:['yidian','yidian_rtb'],ri:'revenue_3h',sales:'Zhang Wei',cur:'USD',by:ME,flag:'系统计提',t:'2026-12-01 10:02',ub:'system'},
   {code:'S002918',dsp:['minigo'],ri:'revenue',sales:'Li Na',cur:'EUR',by:ME,flag:'手工计提',t:'2026-12-01 10:02',ub:'system'},
   {code:'C2023-0412',dsp:['bigo_ads'],ri:'revenue_valid',sales:'Ravi Kumar',cur:'USD',by:ME,flag:'系统计提',t:'2026-12-01 00:00',ub:'system'},
-  {code:'C2022-1180',dsp:['adtiming'],ri:'revenue_valid',sales:'Ravi Kumar',cur:'EUR',by:'liukai@xiaomi.com',flag:'不计提',t:'2026-12-03 14:20',ub:ME},
+  {code:'C2024-0501',dsp:['appier_rtb','topon_rtb','vungle_rtb','magnite_rtb'],ri:'revenue_valid',sales:'Zhang Wei',cur:'USD',by:'liukai@xiaomi.com',flag:'手工计提',t:'2026-12-02 11:20',ub:ME},
+  {code:'C2022-1180',dsp:[],ri:'revenue_valid',sales:'Ravi Kumar',cur:'EUR',by:'liukai@xiaomi.com',flag:'不计提',t:'2026-12-03 14:20',ub:ME},
 ];
 const contractsMiads=[
   {code:'S000588',acc:'1509',sales:'Tridev Deka',cur:'INR',by:'v-gongshiyang@xiaomi.com',flag:'系统计提',ind:'否',reb:'否',t:'2026-11-11 16:00',ub:'p-daizhijian@xiaomi.com'},
@@ -203,7 +204,7 @@ function rAccrual(){
   const f=formulaFor(b);
   const miads=b==='miads';
   const form=`<div class="grid">
-    <div class="f"><label><em>*</em>计提类型</label><select><option>当月预估计提</option><option>补计提</option></select></div>
+    <div class="f"><label><em>*</em>计提类型</label><select><option>当月预估计提</option></select></div>
     <div class="f"><label><em>*</em>计提月份</label><input value="2026-12" disabled></div>
     ${miads?`<div class="f"><label><em>*</em>Offline 计提规则</label><select><option>合并计提</option></select></div><div class="f"><label>是否拆包</label><select><option>否</option></select></div>`:''}
     <div class="f" style="grid-column:span 2"><label><em>*</em>计提人</label><input value="${ME}"></div>
@@ -228,25 +229,25 @@ function rSession(){
 }
 function aggRow(d,i,editable){
   const est=sum(d.det,x=>x.est),adj=sum(d.det,x=>x.adj),diff=r2(adj-est);
-  let h=`<tr class="agg ${d.changed?'chg':''}"><td class="x" data-tog="${i}">${d.open?'−':'+'}</td><td>${d.contract}</td><td><span class="tag p">${d.dsp}</span></td><td><span class="ri">${d.ri}</span></td><td>-</td><td>-</td>
+  let h=`<tr class="agg ${d.changed?'chg':''}"><td class="x" data-tog="${i}">${d.open?'−':'+'}</td><td>${d.contract}</td><td><span class="tag p">${d.dsp}</span></td><td>-</td><td>-</td>
     <td class="n">${fmt(sum(d.det,x=>x.actual))}</td><td class="n">${fmt(est)}</td>
     <td class="n">${editable?`<input class="amt" data-agg="${i}" value="${adj.toFixed(2)}">`:fmt(adj)}</td>
     ${editable?`<td class="n" style="color:${diff?'#d46b08':''}">${diff?fmt(diff):'-'}</td><td><input data-ar="${i}" value="${d.reason}" placeholder="${d.changed?'必填':'可选'}" style="width:140px;${d.changed&&!d.reason?'border-color:#ff4d4f;background:#fff2f0':''}"></td><td>${ME}</td>`:''}</tr>`;
-  if(d.open) d.det.forEach((x,j)=>h+=`<tr class="det"><td></td><td>${d.contract}</td><td>${d.dsp}</td><td></td><td>${x.country}</td><td>${x.media}</td><td class="n">${fmt(x.actual)}</td><td class="n">${fmt(x.est)}</td>
+  if(d.open) d.det.forEach((x,j)=>h+=`<tr class="det"><td></td><td>${d.contract}</td><td>${d.dsp}</td><td>${x.country}</td><td>${x.media}</td><td class="n">${fmt(x.actual)}</td><td class="n">${fmt(x.est)}</td>
     <td class="n">${editable?`<input class="amt" data-det="${i}-${j}" value="${x.adj.toFixed(2)}">`:fmt(x.adj)}</td>${editable?`<td class="n">${x.adj-x.est?fmt(r2(x.adj-x.est)):'-'}</td><td></td><td>${ME}</td>`:''}</tr>`);
   return h;
 }
 function sGather(){
   setTimeout(()=>bar(`<button id="regather">⟳ 重新取数</button>`,`<button class="pri" data-go="1">下一步</button>`));
   return `<div class="alert ok">✔ 取数完成，共 ${drafts.length} 条聚合数据（聚合维度：合同ID × DSP）</div>
-  <table><tr><th>合同ID</th><th>DSP<span class="new">新</span></th><th>收入指标<span class="new">新</span></th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th></tr>
-  ${drafts.map(d=>`<tr><td>${d.contract}</td><td><span class="tag p">${d.dsp}</span></td><td><span class="ri">${d.ri}</span></td><td class="n">${fmt(sum(d.det,x=>x.actual))}</td><td class="n">${fmt(sum(d.det,x=>x.est))}</td><td class="n">${fmt(sum(d.det,x=>x.adj))}</td></tr>`).join('')}</table><div class="pg">共 ${drafts.length} 条 <b>1</b> 20 条/页</div>`;
+  <table><tr><th>合同ID</th><th>DSP<span class="new">新</span></th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th></tr>
+  ${drafts.map(d=>`<tr><td>${d.contract}</td><td><span class="tag p">${d.dsp}</span></td><td class="n">${fmt(sum(d.det,x=>x.actual))}</td><td class="n">${fmt(sum(d.det,x=>x.est))}</td><td class="n">${fmt(sum(d.det,x=>x.adj))}</td></tr>`).join('')}</table><div class="pg">共 ${drafts.length} 条 <b>1</b> 20 条/页</div>`;
 }
 function sAdjust(){
   const dirty=drafts.filter(d=>d.changed&&!d.saved).length;
   setTimeout(()=>bar(`<button data-go="0">← 上一步</button>`,`<span class="err" id="adjErr" style="min-height:0"></span><button id="saveAdj" ${dirty?'class="pri"':'disabled'}>保存调整${dirty?`（${dirty}）`:''}</button><button class="pri" id="adjNext" ${dirty?'disabled title="请先保存调整"':''}>下一步</button>`));
   return `<div class="row" style="margin-bottom:10px"><button>⟳ 重新计算</button><button>⇩ 下载当前数据</button><span class="sp"></span><span class="muted">在 合同×DSP 聚合行填总额（美金），按明细实际收入占比拆分，末行补差；调整过的行必填调整原因</span></div>
-  <table><tr><th></th><th>合同ID</th><th>DSP<span class="new">新</span></th><th>收入指标<span class="new">新</span></th><th>国家</th><th>媒体</th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th><th class="n">差异</th><th>调整原因</th><th>计提人</th></tr>
+  <table><tr><th></th><th>合同ID</th><th>DSP<span class="new">新</span></th><th>国家</th><th>媒体</th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th><th class="n">差异</th><th>调整原因</th><th>计提人</th></tr>
   ${drafts.map((d,i)=>aggRow(d,i,true)).join('')}</table><div class="pg">共 ${drafts.length} 条 <b>1</b> 20 条/页</div>`;
 }
 const MANUAL=[
@@ -259,8 +260,8 @@ function sManual(){
   return `<div class="alert">ⓘ 本环节只会拉取在合同管理中标记为「手工计提」的数据</div>
   <div class="alert w">有人工补充数据待合并，请点击右下角「合并数据」</div>
   <div class="row" style="margin-bottom:10px"><button>⇩ 下载模板</button><button>系统拉数</button><button>⇧ 上传 Excel</button><button>清空人工数据</button><button>⟳ 刷新</button></div>
-  <table><tr><th>来源</th><th>DSP<span class="new">新</span></th><th>合同ID</th><th>收入指标<span class="new">新</span></th><th>国家</th><th>媒体</th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th><th>操作</th></tr>
-  ${MANUAL.map(r=>`<tr><td>${r.src}</td><td><span class="tag p">${r.dsp}</span></td><td>${r.c}</td><td><span class="ri">${RI(r.c)}</span></td><td>${r.co}</td><td>${r.me}</td><td class="n">${fmt(r.a)}</td><td class="n">${fmt(r.e)}</td><td class="n"><input class="amt" value="${r.j.toFixed(2)}"></td><td><button class="link">保存</button><button class="link d">删除</button></td></tr>`).join('')}</table>
+  <table><tr><th>来源</th><th>DSP<span class="new">新</span></th><th>合同ID</th><th>国家</th><th>媒体</th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th><th>操作</th></tr>
+  ${MANUAL.map(r=>`<tr><td>${r.src}</td><td><span class="tag p">${r.dsp}</span></td><td>${r.c}</td><td>${r.co}</td><td>${r.me}</td><td class="n">${fmt(r.a)}</td><td class="n">${fmt(r.e)}</td><td class="n"><input class="amt" value="${r.j.toFixed(2)}"></td><td><button class="link">保存</button><button class="link d">删除</button></td></tr>`).join('')}</table>
   <div class="pg">共 ${MANUAL.length} 条 <b>1</b> 20 条/页</div>
   <div class="muted" style="font-size:12px;margin-top:6px">模板列：DSP / 合同ID / 国家 / 媒体 / 实际收入(USD) / 调整后预估(USD) / 调整原因（补计提在调整后预估后多一列 系统预估(USD)）</div>`;
 }
@@ -275,12 +276,12 @@ function sPreview(){
   const p=previewData(),items=sum(p,c=>c.det.length),amt=sum(p,c=>c.amt),dsp=new Set([...drafts.map(d=>d.dsp),...MANUAL.map(r=>r.dsp)]).size;
   setTimeout(()=>bar(`<button data-go="2">← 上一步</button>`,`<button class="pri" id="push">☁ 确认推送</button>`));
   let rows='';
-  p.forEach(c=>{rows+=`<tr><td class="x" data-pv="${c.code}">${pv[c.code]?'−':'+'}</td><td>${c.code}</td><td><span class="ri">${RI(c.code)}</span></td><td>${c.det.length}</td><td class="n">${fmt(c.amt)}</td><td class="n">${fmt(c.amt*RATE[c.cur])} <span class="muted">${c.cur}</span></td><td>${ME}</td><td>${sess.month}</td><td></td></tr>`;
-    if(pv[c.code]) rows+=`<tr><td></td><td colspan="8" style="padding:0 0 8px 0;background:#fafafa"><table><tr><th>合同ID</th><th>国家</th><th>媒体</th><th class="n">收入计提金额（美金）</th><th class="n">收入计提金额（结算币种）</th><th>计提人</th><th>计提年月</th><th>备注</th></tr>
+  p.forEach(c=>{rows+=`<tr><td class="x" data-pv="${c.code}">${pv[c.code]?'−':'+'}</td><td>${c.code}</td><td>${c.det.length}</td><td class="n">${fmt(c.amt)}</td><td class="n">${fmt(c.amt*RATE[c.cur])} <span class="muted">${c.cur}</span></td><td>${ME}</td><td>${sess.month}</td><td></td></tr>`;
+    if(pv[c.code]) rows+=`<tr><td></td><td colspan="7" style="padding:0 0 8px 0;background:#fafafa"><table><tr><th>合同ID</th><th>国家</th><th>媒体</th><th class="n">收入计提金额（美金）</th><th class="n">收入计提金额（结算币种）</th><th>计提人</th><th>计提年月</th><th>备注</th></tr>
       ${c.det.map(x=>`<tr><td>${c.code}</td><td>${x.country}</td><td>${x.media}</td><td class="n">${fmt(x.amt)}</td><td class="n">${fmt(x.amt*RATE[c.cur])}</td><td>${ME}</td><td>${sess.month}</td><td>-</td></tr>`).join('')}</table></td></tr>`});
   return `<div class="alert">ⓘ 以下是本次要推送的预估收入计提数据，按合同聚合，展开为 国家×媒体 明细（同一合同多个 DSP 已合并）。请确认后点击推送。</div>
   <div class="stat"><div><small>合同数（去重）</small><b>${p.length} 个</b></div><div><small>DSP 数（去重）<span class="new">新</span></small><b>${dsp} 个</b></div><div><small>数据条数</small><b>${items} 条</b></div><div><small>收入计提金额（美金）</small><b>$ ${fmt(amt)}</b></div></div>
-  <table><tr><th></th><th>合同ID</th><th>收入指标<span class="new">新</span></th><th>数据条数</th><th class="n">收入计提金额（美金）</th><th class="n">收入计提金额（结算币种）</th><th>计提人</th><th>计提年月</th><th>备注</th></tr>${rows}</table>
+  <table><tr><th></th><th>合同ID</th><th>数据条数</th><th class="n">收入计提金额（美金）</th><th class="n">收入计提金额（结算币种）</th><th>计提人</th><th>计提年月</th><th>备注</th></tr>${rows}</table>
   <div class="pg">共 ${p.length} 条 <b>1</b> 20 条/页</div>`;
 }
 
@@ -295,16 +296,14 @@ function rContract(){
     <div class="fi"><label>计提人：</label><select><option>搜索...</option></select></div>
     <div class="fi"><label>结算币种：</label><select><option>全部</option></select></div>
     <div class="fi"><label>计提标记：</label><select><option>全部</option></select></div>
-    ${api?`<div class="fi"><label>收入指标：</label><select><option>全部</option></select></div>`:''}
     ${api?'':`<div class="fi"><label>是否赔付：</label><select><option>全部</option></select></div><div class="fi"><label>是否返点：</label><select><option>全部</option></select></div>`}
   </div>
   <div class="row" style="margin-bottom:10px"><button class="pri" id="sync">⟳ 同步合同数据</button><button ${sel.size?'':'disabled'}>批量改计提人${sel.size?`(${sel.size})`:''}</button><span class="sp"></span><button class="pri">查 询</button><button>重 置</button></div>
-  <table><tr><th style="width:30px"><input type="checkbox" style="width:auto;height:auto"></th><th>合同ID</th><th>${api?'DSP 名称<span class="new">新</span>':'账户ID'}</th><th>销售归属</th><th>结算币种</th><th>计提人</th><th>计提标记</th>${api?'<th>收入指标<span class="new">新</span></th>':''}${api?'':'<th>是否赔付</th><th>是否返点</th>'}<th>更新时间</th><th>更新人</th></tr>
-  ${list.map((c,i)=>`<tr><td><input type="checkbox" style="width:auto;height:auto" ${api?`data-sel="${i}"`:''} ${api&&sel.has(i)?'checked':''}></td><td>${c.code}</td><td>${api?`<div class="ms" data-ms="${i}">${c.dsp.map(d=>`<span class="tag p">${d}</span>`).join('')}<span class="caret">▾</span></div>${msOpen===i?msPop(c):''}`:c.acc}</td><td>${c.sales}</td><td>${c.cur}</td><td>${c.by}</td>
+  <table><tr><th style="width:30px"><input type="checkbox" style="width:auto;height:auto"></th><th>合同ID</th><th>${api?'DSP 名称<span class="new">新</span>':'账户ID'}</th><th>销售归属</th><th>结算币种</th><th>计提人</th><th>计提标记</th>${api?'':''}${api?'':'<th>是否赔付</th><th>是否返点</th>'}<th>更新时间</th><th>更新人</th></tr>
+  ${list.map((c,i)=>`<tr><td><input type="checkbox" style="width:auto;height:auto" ${api?`data-sel="${i}"`:''} ${api&&sel.has(i)?'checked':''}></td><td>${c.code}</td><td>${api?`<div class="ms" data-ms="${i}" title="${c.dsp.join('、')}">${c.dsp.length?c.dsp.slice(0,3).map(d=>`<span class="tag p">${d}</span>`).join('')+(c.dsp.length>3?`<span class="tag">+${c.dsp.length-3}</span>`:''):'<span class="muted" style="padding:0 6px">请选择</span>'}<span class="caret">▾</span></div>${msOpen===i?msPop(c):''}`:c.acc}</td><td>${c.sales}</td><td>${c.cur}</td><td>${c.by}</td>
     <td><select style="width:96px" data-flag="${b}:${i}">${['系统计提','手工计提','不计提'].map(o=>`<option ${c.flag===o?'selected':''}>${o}</option>`).join('')}</select></td>
-    ${api?`<td><select style="width:120px">${['revenue_valid','revenue','revenue_1h','revenue_3h','revenue_12h'].map(o=>`<option ${(c.ri||'revenue_valid')===o?'selected':''}>${o}</option>`).join('')}</select></td>`:''}
     ${api?'':`<td><select style="width:60px"><option>${c.ind}</option></select></td><td><select style="width:60px"><option>${c.reb}</option></select></td>`}<td>${c.t}</td><td>${c.ub}</td></tr>`).join('')}</table>
-  ${api?'<div class="muted" style="margin-top:8px">新同步合同：DSP 名称默认取 CRM 客户简称，收入指标默认 revenue_valid。DSP 名称、计提标记、收入指标在列表中直接修改；以计提平台为准，再次同步不覆盖。</div>':''}`;
+  ${api?'<div class="muted" style="margin-top:8px">DSP 名称默认取 CRM 客户简称并与丘比特 seat 精确匹配，匹配不到为空，需在列表中下拉选择。DSP 名称、计提标记在列表中直接修改；以计提平台为准，再次同步不覆盖。</div>':''}`;
 }
 // ================= 计提记录 =================
 function rRecDetail(r){
