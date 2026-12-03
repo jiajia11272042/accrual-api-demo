@@ -232,9 +232,9 @@ function aggRow(d,i,editable){
   let h=`<tr class="agg ${d.changed?'chg':''}"><td class="x" data-tog="${i}">${d.open?'−':'+'}</td><td>${d.contract}</td><td><span class="tag p">${d.dsp}</span></td><td>-</td><td>-</td>
     <td class="n">${fmt(sum(d.det,x=>x.actual))}</td><td class="n">${fmt(est)}</td>
     <td class="n">${editable?`<input class="amt" data-agg="${i}" value="${adj.toFixed(2)}">`:fmt(adj)}</td>
-    ${editable?`<td class="n" style="color:${diff?'#d46b08':''}">${diff?fmt(diff):'-'}</td><td><input data-ar="${i}" value="${d.reason}" placeholder="${d.changed?'必填':'可选'}" style="width:140px;${d.changed&&!d.reason?'border-color:#ff4d4f;background:#fff2f0':''}"></td><td>${ME}</td>`:''}</tr>`;
+    ${editable?`<td class="n" style="color:${diff?'#d46b08':''}">${diff?fmt(diff):'-'}</td><td><input data-ar="${i}" value="${d.reason}" placeholder="${d.changed&&!d.det.every(x=>x.adj===x.est||x.reason)?'必填':'可选'}" style="width:140px;${d.changed&&!d.reason&&!d.det.every(x=>x.adj===x.est||x.reason)?'border-color:#ff4d4f;background:#fff2f0':''}"></td><td>${ME}</td>`:''}</tr>`;
   if(d.open) d.det.forEach((x,j)=>h+=`<tr class="det"><td></td><td>${d.contract}</td><td>${d.dsp}</td><td>${x.country}</td><td>${x.media}</td><td class="n">${fmt(x.actual)}</td><td class="n">${fmt(x.est)}</td>
-    <td class="n">${editable?`<input class="amt" data-det="${i}-${j}" value="${x.adj.toFixed(2)}">`:fmt(x.adj)}</td>${editable?`<td class="n">${x.adj-x.est?fmt(r2(x.adj-x.est)):'-'}</td><td></td><td>${ME}</td>`:''}</tr>`);
+    <td class="n">${editable?`<input class="amt" data-det="${i}-${j}" value="${x.adj.toFixed(2)}">`:fmt(x.adj)}</td>${editable?`<td class="n">${x.adj-x.est?fmt(r2(x.adj-x.est)):'-'}</td><td><input data-dr="${i}-${j}" value="${x.reason}" placeholder="${x.adj!==x.est&&!d.reason?'必填':'可选'}" style="width:140px;${x.adj!==x.est&&!x.reason&&!d.reason?'border-color:#ff4d4f;background:#fff2f0':''}"></td><td>${ME}</td>`:''}</tr>`);
   return h;
 }
 function sGather(){
@@ -263,22 +263,23 @@ function sManual(){
   <table><tr><th>来源</th><th>DSP<span class="new">新</span></th><th>合同ID</th><th>国家</th><th>媒体</th><th class="n">实际收入（美金）</th><th class="n">系统预估（美金）</th><th class="n">调整后预估（美金）</th><th>操作</th></tr>
   ${MANUAL.map(r=>`<tr><td>${r.src}</td><td><span class="tag p">${r.dsp}</span></td><td>${r.c}</td><td>${r.co}</td><td>${r.me}</td><td class="n">${fmt(r.a)}</td><td class="n">${fmt(r.e)}</td><td class="n"><input class="amt" value="${r.j.toFixed(2)}"></td><td><button class="link">保存</button><button class="link d">删除</button></td></tr>`).join('')}</table>
   <div class="pg">共 ${MANUAL.length} 条 <b>1</b> 20 条/页</div>
-  <div class="muted" style="font-size:12px;margin-top:6px">模板列：DSP / 合同ID / 国家 / 媒体 / 实际收入(USD) / 调整后预估(USD) / 调整原因（补计提在调整后预估后多一列 系统预估(USD)）</div>`;
+  <div class="muted" style="font-size:12px;margin-top:6px">模板列：DSP名称 / 合同ID / 国家 / 媒体 / 实际收入(USD) / 调整后预估(USD) / 调整原因</div>`;
 }
 function previewData(){
   const m={};
   drafts.forEach(d=>d.det.forEach(x=>{const c=(m[d.contract]=m[d.contract]||{code:d.contract,cur:d.cur,det:{}});const k=x.country+'|'+x.media;
-    (c.det[k]=c.det[k]||{country:x.country,media:x.media,amt:0});c.det[k].amt+=x.adj}));
-  MANUAL.forEach(r=>{const cc=contractsApi.find(x=>x.code===r.c);const c=(m[r.c]=m[r.c]||{code:r.c,cur:cc.cur,det:{}});const k=r.co+'|'+r.me;(c.det[k]=c.det[k]||{country:r.co,media:r.me,amt:0});c.det[k].amt+=r.j});
+    (c.det[k]=c.det[k]||{country:x.country,media:x.media,amt:0,rs:[]});c.det[k].amt+=x.adj;const rr=x.reason||(d.changed?d.reason:'');if(rr)c.det[k].rs.push({dsp:d.dsp,r:rr})}));
+  MANUAL.forEach(r=>{const cc=contractsApi.find(x=>x.code===r.c);const c=(m[r.c]=m[r.c]||{code:r.c,cur:cc.cur,det:{}});const k=r.co+'|'+r.me;(c.det[k]=c.det[k]||{country:r.co,media:r.me,amt:0,rs:[]});c.det[k].amt+=r.j});
   return Object.values(m).map(c=>{c.det=Object.values(c.det).filter(x=>x.amt>0);c.amt=sum(c.det,x=>x.amt);return c});
 }
+function remark(rs){if(!rs||!rs.length)return '-';const u=[...new Set(rs.map(x=>x.r))];return u.length===1?u[0]:rs.map(x=>x.dsp+'-'+x.r).join('/')}
 function sPreview(){
   const p=previewData(),items=sum(p,c=>c.det.length),amt=sum(p,c=>c.amt),dsp=new Set([...drafts.map(d=>d.dsp),...MANUAL.map(r=>r.dsp)]).size;
   setTimeout(()=>bar(`<button data-go="2">← 上一步</button>`,`<button class="pri" id="push">☁ 确认推送</button>`));
   let rows='';
   p.forEach(c=>{rows+=`<tr><td class="x" data-pv="${c.code}">${pv[c.code]?'−':'+'}</td><td>${c.code}</td><td>${c.det.length}</td><td class="n">${fmt(c.amt)}</td><td class="n">${fmt(c.amt*RATE[c.cur])} <span class="muted">${c.cur}</span></td><td>${ME}</td><td>${sess.month}</td><td></td></tr>`;
     if(pv[c.code]) rows+=`<tr><td></td><td colspan="7" style="padding:0 0 8px 0;background:#fafafa"><table><tr><th>合同ID</th><th>国家</th><th>媒体</th><th class="n">收入计提金额（美金）</th><th class="n">收入计提金额（结算币种）</th><th>计提人</th><th>计提年月</th><th>备注</th></tr>
-      ${c.det.map(x=>`<tr><td>${c.code}</td><td>${x.country}</td><td>${x.media}</td><td class="n">${fmt(x.amt)}</td><td class="n">${fmt(x.amt*RATE[c.cur])}</td><td>${ME}</td><td>${sess.month}</td><td>-</td></tr>`).join('')}</table></td></tr>`});
+      ${c.det.map(x=>`<tr><td>${c.code}</td><td>${x.country}</td><td>${x.media}</td><td class="n">${fmt(x.amt)}</td><td class="n">${fmt(x.amt*RATE[c.cur])}</td><td>${ME}</td><td>${sess.month}</td><td>${remark(x.rs)}</td></tr>`).join('')}</table></td></tr>`});
   return `<div class="alert">ⓘ 以下是本次要推送的预估收入计提数据，按合同聚合，展开为 国家×媒体 明细（同一合同多个 DSP 已合并）。请确认后点击推送。</div>
   <div class="stat"><div><small>合同数（去重）</small><b>${p.length} 个</b></div><div><small>DSP 数（去重）<span class="new">新</span></small><b>${dsp} 个</b></div><div><small>数据条数</small><b>${items} 条</b></div><div><small>收入计提金额（美金）</small><b>$ ${fmt(amt)}</b></div></div>
   <table><tr><th></th><th>合同ID</th><th>数据条数</th><th class="n">收入计提金额（美金）</th><th class="n">收入计提金额（结算币种）</th><th>计提人</th><th>计提年月</th><th>备注</th></tr>${rows}</table>
@@ -371,6 +372,7 @@ function bind(){
   all('[data-pv]',e=>e.onclick=()=>{pv[e.dataset.pv]=!pv[e.dataset.pv];render()});
   all('[data-agg]',e=>e.onchange=()=>{const d=drafts[+e.dataset.agg],v=parseFloat(e.value);if(isNaN(v)||v<0){alert('调整后预估不能为负数');return render()}splitTotal(d,v);d.changed=true;d.saved=false;d.open=true;render()});
   all('[data-det]',e=>e.onchange=()=>{const [i,j]=e.dataset.det.split('-').map(Number),v=parseFloat(e.value);if(isNaN(v)||v<0)return render();drafts[i].det[j].adj=v;drafts[i].changed=true;drafts[i].saved=false;render()});
+  all('[data-dr]',e=>e.oninput=()=>{const [i,j]=e.dataset.dr.split('-').map(Number);drafts[i].det[j].reason=e.value});
   all('[data-ar]',e=>e.oninput=()=>{drafts[+e.dataset.ar].reason=e.value});
   on('sync',()=>modal(`<h3>同步合同数据</h3><p>同步完成，共新增 1 条数据，更新 3 条数据。</p><p class="muted">只同步 CRM 三级业务线 = 广告-API 新产生的合同，DSP 名称默认取客户简称。</p><div class="foot"><button class="pri" onclick="closeModal()">知道了</button></div>`));
   all('[data-sel]',e=>e.onchange=()=>{const i=+e.dataset.sel;e.checked?sel.add(i):sel.delete(i);render()});
@@ -434,11 +436,12 @@ document.querySelectorAll('aside a').forEach(a=>a.onclick=()=>{page=a.dataset.p;
 $('#roleSel').onchange=e=>{role=e.target.value;sess=null;render()};
 const SHOT=location.hash.slice(1);
 if(SHOT){document.head.insertAdjacentHTML('beforeend','<style>.demo{display:none!important}</style>');
-  const prep=()=>{buildDrafts();sess={month:'2026-12'};pv={};const d=drafts[0];splitTotal(d,40000);d.changed=true;d.saved=true;d.reason='按对方系统数据调整';};
+  const prep=()=>{buildDrafts();sess={month:'2026-12'};pv={};const d=drafts[0];splitTotal(d,40000);d.changed=true;d.saved=true;d.reason='按对方系统数据调整';
+    const d2=drafts[1];const y=d2.det[0];y.country=d.det[0].country;y.media=d.det[0].media;y.adj=r2(y.est*0.9);y.reason='DSP对账下调10%';d2.changed=true;d2.saved=true;};
   if(SHOT==='contract'){page='contract'}
   if(SHOT==='dsp'){page='contract';msOpen=1}
   if(SHOT==='gather'){page='accrual';buildDrafts();sess={month:'2026-12'};step=0}
-  if(SHOT==='adjust'){page='accrual';prep();drafts[0].open=true;step=1}
+  if(SHOT==='adjust'){page='accrual';prep();drafts[0].open=true;const d2=drafts.find(x=>x.changed&&x!==drafts[0]);if(d2)d2.open=true;step=1}
   if(SHOT==='manual'){page='accrual';prep();step=2}
   if(SHOT==='preview'){page='accrual';prep();step=3;pv={'S003375':true}}
   if(SHOT==='start'){page='accrual'}
